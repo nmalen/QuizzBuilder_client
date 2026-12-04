@@ -343,11 +343,20 @@ class AuthService {
 
   /// Refresh access token using refresh token.
   ///
-  /// Only clears the stored session when the server explicitly rejects the
-  /// refresh token (expired/invalid). A network failure (offline, timeout,
-  /// TLS issue) must not log the user out, so the cached session and locally
-  /// downloaded quizzes remain usable offline.
+  /// The server rotates refresh tokens: the new one it returns replaces the
+  /// stored one, so the session does not end when the sign-in token expires.
+  /// When none is returned, the stored one is kept.
+  ///
+  /// Only a 401 (refresh token refused) clears the stored session. Any other
+  /// answer, or no answer at all (offline, timeout, TLS issue), must not log
+  /// the user out, so the cached session and locally downloaded quizzes remain
+  /// usable offline.
+  ///
+  /// An answer that arrives after the session changed (sign-out, new sign-in,
+  /// token already renewed by a concurrent call) neither writes nor clears
+  /// anything.
   Future<bool> refreshAccessToken() async {
+    final logoutCountAtStart = _logoutCount;
     final refreshToken = await getRefreshToken();
     if (refreshToken == null) return false;
 
@@ -373,23 +382,43 @@ class AuthService {
       return false;
     }
 
-    if (response.statusCode == 200) {
-      final responseData = jsonDecode(response.body);
-      final newAccessToken = responseData['access'];
+    if (response.statusCode != 200 && response.statusCode != 401) return false;
 
-      // Store new access token
-      await _secureStorage.write(key: _accessTokenKey, value: newAccessToken);
-
-      return true;
+    final storedRefreshToken = await getRefreshToken();
+    // No await between these checks and the writes (or the logout) below: a
+    // sign-out starting from here on deletes after them.
+    if (logoutCountAtStart != _logoutCount) return false;
+    if (storedRefreshToken != refreshToken) {
+      // Renewed meanwhile: the caller can retry with the stored session.
+      return storedRefreshToken != null;
     }
 
-    // Server explicitly rejected the refresh token: it's expired/invalid.
-    await logout();
-    return false;
+    if (response.statusCode == 401) {
+      // Server explicitly rejected the refresh token: it's expired/invalid.
+      await logout();
+      return false;
+    }
+
+    final responseData = jsonDecode(response.body);
+    final newAccessToken = responseData['access'];
+    final newRefreshToken = responseData['refresh'];
+
+    // Both writes are issued together, so that nothing can slip in between.
+    await Future.wait([
+      _secureStorage.write(key: _accessTokenKey, value: newAccessToken),
+      if (newRefreshToken is String && newRefreshToken.isNotEmpty)
+        _secureStorage.write(key: _refreshTokenKey, value: newRefreshToken),
+    ]);
+
+    return true;
   }
+
+  /// Number of logouts so far: tells a pending refresh that one happened.
+  int _logoutCount = 0;
 
   /// Logout user and clear tokens
   Future<void> logout() async {
+    _logoutCount++;
     await _secureStorage.delete(key: _accessTokenKey);
     await _secureStorage.delete(key: _refreshTokenKey);
     await _prefs.remove(_userKey);

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -243,8 +244,11 @@ class DuelProvider extends ChangeNotifier {
   /// duel returns the sending already in progress (same answers).
   ///
   /// A network failure (or a 429 / 5xx) is retried with the **same** answers
-  /// every [retryEvery] until [giveUpAt] on the phone clock. A refusal that
-  /// no retry can fix ends the sending without a duel.
+  /// every [retryEvery] until [giveUpAt] on the phone clock. A 401 while the
+  /// session is still stored is retried too, with a wait that doubles from
+  /// [retryEvery] up to 16 times that (2, 4, 8, 16, then 32 s) and never goes
+  /// past [giveUpAt]. A refusal that no retry can fix ends the sending without
+  /// a duel.
   DuelSubmission submitAnswers({
     required int duelId,
     required List<int?> answers,
@@ -261,6 +265,8 @@ class DuelProvider extends ChangeNotifier {
     _submissions[duelId] = submission;
     final clock = now ?? DateTime.now;
     unawaited(() async {
+      // Attempts that failed because the access token could not be renewed.
+      var unrenewedAttempts = 0;
       while (true) {
         try {
           submission.duel = await service.submitAnswers(
@@ -269,7 +275,11 @@ class DuelProvider extends ChangeNotifier {
           );
           break;
         } on ApiException catch (e) {
+          // A 401 reaching this point means the access token could not be
+          // renewed. While the session is still stored, that is temporary.
+          final unrenewed = e.statusCode == 401 && await _hasStoredSession();
           final retryable =
+              unrenewed ||
               e.isNetworkError ||
               e.isRateLimited ||
               (e.statusCode != null && e.statusCode! >= 500);
@@ -278,8 +288,16 @@ class DuelProvider extends ChangeNotifier {
               !clock().isBefore(giveUpAt)) {
             break;
           }
+          var wait = retryEvery;
+          if (unrenewed) {
+            // Spaced out: each of these attempts asks for a new token, and
+            // that route is rate limited.
+            wait = retryEvery * (1 << math.min(unrenewedAttempts++, 4));
+            final remaining = giveUpAt.difference(clock());
+            if (remaining < wait) wait = remaining;
+          }
           submission._setRetrying(true);
-          await Future<void>.delayed(retryEvery);
+          await Future<void>.delayed(wait);
         } catch (_) {
           break;
         }
@@ -290,6 +308,16 @@ class DuelProvider extends ChangeNotifier {
       notifyListeners();
     }());
     return submission;
+  }
+
+  /// Whether a refresh token is still stored: no longer the case once the
+  /// server refused it or the player signed out.
+  Future<bool> _hasStoredSession() async {
+    try {
+      return await service.authService.getRefreshToken() != null;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// True when this app already sent (or is sending) answers for the duel.
