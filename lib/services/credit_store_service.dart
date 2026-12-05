@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -5,7 +6,18 @@ import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
 import '../models/credit_pack.dart';
 import '../models/user_credits.dart';
+import 'api_failure.dart';
 import 'auth_service.dart';
+
+/// Thrown when the store reports a product the store screen does not know.
+class UnknownStoreProductException implements Exception {
+  const UnknownStoreProductException(this.productId);
+
+  final String productId;
+
+  @override
+  String toString() => 'Unknown store product: $productId';
+}
 
 class CreditStoreService {
   final AuthService authService;
@@ -31,24 +43,31 @@ class CreditStoreService {
     throw const FormatException('Unexpected API payload format');
   }
 
-  Future<http.Response> _authorizedGet(String url) async {
+  /// [refreshEvenOnHold] renews the access token even while refresh calls are
+  /// being spaced out: used by the purchase verification and restore.
+  Future<http.Response> _authorizedGet(
+    String url, {
+    bool refreshEvenOnHold = false,
+  }) async {
     final headers = await authService.getAuthHeaders();
     http.Response response = await http
         .get(Uri.parse(url), headers: headers)
         .timeout(
           ApiConfig.connectionTimeout,
-          onTimeout: () => throw Exception('Connection timeout'),
+          onTimeout: () => throw TimeoutException('Connection timeout'),
         );
 
     if (response.statusCode == 401) {
-      final refreshed = await authService.refreshAccessToken();
+      final refreshed = await authService.refreshAccessToken(
+        evenOnHold: refreshEvenOnHold,
+      );
       if (refreshed) {
         final retryHeaders = await authService.getAuthHeaders();
         response = await http
             .get(Uri.parse(url), headers: retryHeaders)
             .timeout(
               ApiConfig.connectionTimeout,
-              onTimeout: () => throw Exception('Connection timeout'),
+              onTimeout: () => throw TimeoutException('Connection timeout'),
             );
       }
     }
@@ -58,25 +77,28 @@ class CreditStoreService {
 
   Future<http.Response> _authorizedPost(
     String url,
-    Map<String, dynamic> body,
-  ) async {
+    Map<String, dynamic> body, {
+    bool refreshEvenOnHold = false,
+  }) async {
     final headers = await authService.getAuthHeaders();
     http.Response response = await http
         .post(Uri.parse(url), headers: headers, body: jsonEncode(body))
         .timeout(
           ApiConfig.connectionTimeout,
-          onTimeout: () => throw Exception('Connection timeout'),
+          onTimeout: () => throw TimeoutException('Connection timeout'),
         );
 
     if (response.statusCode == 401) {
-      final refreshed = await authService.refreshAccessToken();
+      final refreshed = await authService.refreshAccessToken(
+        evenOnHold: refreshEvenOnHold,
+      );
       if (refreshed) {
         final retryHeaders = await authService.getAuthHeaders();
         response = await http
             .post(Uri.parse(url), headers: retryHeaders, body: jsonEncode(body))
             .timeout(
               ApiConfig.connectionTimeout,
-              onTimeout: () => throw Exception('Connection timeout'),
+              onTimeout: () => throw TimeoutException('Connection timeout'),
             );
       }
     }
@@ -89,7 +111,11 @@ class CreditStoreService {
       '$baseUrl${ApiConfig.creditPacksEndpoint}',
     );
     if (response.statusCode != 200) {
-      throw Exception('Failed to load credit packs: ${response.statusCode}');
+      throw await apiFailure(
+        authService,
+        response,
+        fallbackMessage: 'Failed to load credit packs',
+      );
     }
 
     final List<dynamic> data = _decodeListPayload(response.body);
@@ -99,12 +125,17 @@ class CreditStoreService {
         .toList(growable: false);
   }
 
-  Future<UserCredits> getMyCredits() async {
+  Future<UserCredits> getMyCredits({bool refreshEvenOnHold = false}) async {
     final response = await _authorizedGet(
       '$baseUrl${ApiConfig.userCreditsMeEndpoint}',
+      refreshEvenOnHold: refreshEvenOnHold,
     );
     if (response.statusCode != 200) {
-      throw Exception('Failed to load user credits: ${response.statusCode}');
+      throw await apiFailure(
+        authService,
+        response,
+        fallbackMessage: 'Failed to load user credits',
+      );
     }
 
     final Map<String, dynamic> data =
@@ -117,7 +148,11 @@ class CreditStoreService {
       '$baseUrl${ApiConfig.entitlementsEndpoint}',
     );
     if (response.statusCode != 200) {
-      throw Exception('Failed to load entitlements: ${response.statusCode}');
+      throw await apiFailure(
+        authService,
+        response,
+        fallbackMessage: 'Failed to load entitlements',
+      );
     }
 
     final List<dynamic> data = _decodeListPayload(response.body);
@@ -136,16 +171,10 @@ class CreditStoreService {
     final response = await _authorizedPost(
       '$baseUrl${ApiConfig.creditPurchasesVerifyEndpoint}',
       {'store_type': storeType, 'receipt': receipt, 'pack_id': packId},
+      refreshEvenOnHold: true,
     );
 
-    final Map<String, dynamic> body =
-        jsonDecode(response.body) as Map<String, dynamic>;
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return body;
-    }
-
-    final error = body['error']?.toString() ?? 'Purchase verification failed';
-    throw Exception(error);
+    return _acceptedBody(response, 'Purchase verification failed');
   }
 
   Future<Map<String, dynamic>> restoreCreditPurchases({
@@ -164,16 +193,10 @@ class CreditStoreService {
     final response = await _authorizedPost(
       '$baseUrl${ApiConfig.creditPurchasesRestoreEndpoint}',
       payload,
+      refreshEvenOnHold: true,
     );
 
-    final Map<String, dynamic> body =
-        jsonDecode(response.body) as Map<String, dynamic>;
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return body;
-    }
-
-    final error = body['error']?.toString() ?? 'Restore failed';
-    throw Exception(error);
+    return _acceptedBody(response, 'Restore failed');
   }
 
   /// [origin] names the screen the unlock comes from (the server only knows
@@ -188,13 +211,21 @@ class CreditStoreService {
       <String, dynamic>{if (origin != null) 'origin': origin},
     );
 
-    final Map<String, dynamic> body =
-        jsonDecode(response.body) as Map<String, dynamic>;
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return body;
-    }
+    return _acceptedBody(response, 'Theme unlock failed');
+  }
 
-    final error = body['error']?.toString() ?? 'Theme unlock failed';
-    throw Exception(error);
+  /// The body of a 2xx answer; any other status throws its `ApiException`.
+  Future<Map<String, dynamic>> _acceptedBody(
+    http.Response response,
+    String fallbackMessage,
+  ) async {
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    }
+    throw await apiFailure(
+      authService,
+      response,
+      fallbackMessage: fallbackMessage,
+    );
   }
 }

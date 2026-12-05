@@ -29,7 +29,7 @@ class _TokenAuth extends AuthService {
   Future<String?> getRefreshToken() async => 'test-refresh';
 
   @override
-  Future<bool> refreshAccessToken() async => false;
+  Future<bool> refreshAccessToken({bool evenOnHold = false}) async => false;
 }
 
 /// Same, but with the real `refreshAccessToken` (storage replaced).

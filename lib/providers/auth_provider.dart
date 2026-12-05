@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/user.dart';
+import '../services/auth_failure.dart';
 import '../services/auth_service.dart';
 
 class AuthProvider extends ChangeNotifier {
@@ -8,10 +9,9 @@ class AuthProvider extends ChangeNotifier {
   bool _isLoggedIn = false;
   bool _isLoading = false;
   bool _isInitialized = false;
-  String? _error;
+  AuthFailure? _error;
   String? _errorCode;
-  String? _lastMessage;
-  String? _successMessage;
+  bool _registrationPending = false;
   bool _registerThrottled = false;
   int? _registerRetryAfterSeconds;
 
@@ -30,10 +30,11 @@ class AuthProvider extends ChangeNotifier {
   /// True once [initialize] has finished (stored session read, token
   /// refresh attempted). Deep links wait for it before deciding what to do.
   bool get isInitialized => _isInitialized;
-  String? get error => _error;
+  AuthFailure? get error => _error;
   String? get errorCode => _errorCode;
-  String? get lastMessage => _lastMessage;
-  String? get successMessage => _successMessage;
+
+  /// A sign-up succeeded and the sign-in screen has not said so yet.
+  bool get registrationPending => _registrationPending;
 
   /// The last registration was refused by the rate limit (HTTP 429).
   bool get registerThrottled => _registerThrottled;
@@ -42,8 +43,8 @@ class AuthProvider extends ChangeNotifier {
   int? get registerRetryAfterSeconds => _registerRetryAfterSeconds;
   AuthService get authService => _authService;
 
-  void clearSuccessMessage() {
-    _successMessage = null;
+  void clearRegistrationPending() {
+    _registrationPending = false;
     notifyListeners();
   }
 
@@ -77,7 +78,8 @@ class AuthProvider extends ChangeNotifier {
         }
       }
     } catch (e) {
-      _error = 'Initialization error: ${e.toString()}';
+      debugPrint('[AUTH] Initialization failed: $e');
+      _error = AuthFailure(AuthAction.start, e);
     }
 
     _isLoading = false;
@@ -112,18 +114,20 @@ class AuthProvider extends ChangeNotifier {
 
     if (result['success']) {
       _error = null;
-      _lastMessage = result['message'];
-      _successMessage = result['message'];
+      _registrationPending = true;
       _registerThrottled = false;
       _registerRetryAfterSeconds = null;
     } else {
-      _error = result['message'];
-      _lastMessage = null;
-      _successMessage = null;
+      _registrationPending = false;
       _registerThrottled = result['status_code'] == 429;
       _registerRetryAfterSeconds = _registerThrottled
           ? result['retry_after_seconds'] as int?
           : null;
+      _error = AuthFailure(
+        AuthAction.signUp,
+        result['cause'] as Object,
+        retryAfterSeconds: _registerRetryAfterSeconds,
+      );
     }
 
     notifyListeners();
@@ -147,8 +151,12 @@ class AuthProvider extends ChangeNotifier {
       _error = null;
       _errorCode = null;
     } else {
-      _error = result['message'];
       _errorCode = result['error_code']?.toString();
+      _error = AuthFailure(
+        AuthAction.signIn,
+        result['cause'] as Object,
+        code: _errorCode,
+      );
       _isLoggedIn = false;
     }
 
@@ -169,9 +177,8 @@ class AuthProvider extends ChangeNotifier {
 
     if (result['success']) {
       _error = null;
-      _lastMessage = result['message'];
     } else {
-      _error = result['message'];
+      _error = AuthFailure(AuthAction.passwordReset, result['cause'] as Object);
     }
 
     notifyListeners();

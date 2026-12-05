@@ -24,7 +24,7 @@ class FakeAuthService extends AuthService {
   };
 
   @override
-  Future<bool> refreshAccessToken() async => false;
+  Future<bool> refreshAccessToken({bool evenOnHold = false}) async => false;
 }
 
 /// AuthProvider with a fixed state (no storage, no network).

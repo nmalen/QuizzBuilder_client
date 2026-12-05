@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -9,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import '../models/user.dart';
+import 'api_exception.dart';
 
 class AuthService {
   final String baseUrl = ApiConfig.baseUrl;
@@ -18,6 +20,11 @@ class AuthService {
   static const String _accessTokenKey = 'access_token';
   static const String _refreshTokenKey = 'refresh_token';
   static const String _userKey = 'user_data';
+
+  /// [now] is the clock used to space refresh calls out (tests set it).
+  AuthService({DateTime Function()? now}) : _now = now ?? DateTime.now;
+
+  final DateTime Function() _now;
 
   Future<void> initialize() async {
     _prefs = await SharedPreferences.getInstance();
@@ -86,87 +93,39 @@ class AuthService {
       debugPrint('[REGISTER] Response status: ${response.statusCode}');
 
       if (response.statusCode == 201) {
-        final responseData = jsonDecode(response.body);
+        // A body that is not JSON is not the server's answer.
+        jsonDecode(response.body);
         debugPrint('[REGISTER] Registration success');
-        // Use backend message if available
-        String backendMsg = '';
-        if (responseData is Map && responseData.containsKey('detail')) {
-          backendMsg = responseData['detail'].toString();
-        }
-        return {
-          'success': true,
-          'message': backendMsg.isNotEmpty
-              ? backendMsg
-              : 'Registration successful. Please verify your email.',
-        };
+        return {'success': true};
       } else {
-        final errorData = jsonDecode(response.body);
-        debugPrint('[REGISTER] Registration failed: $errorData');
-        String message = 'Registration failed';
-        // Try to extract a specific error message for email already used
-        if (errorData is Map && errorData.containsKey('error')) {
-          final err = errorData['error'];
-          if (err is Map && err.containsKey('details')) {
-            final details = err['details'];
-            if (details is Map && details.containsKey('email')) {
-              final emailErrors = details['email'];
-              if (emailErrors is List &&
-                  emailErrors.any(
-                    (e) => e.toString().toLowerCase().contains(
-                      'already registered',
-                    ),
-                  )) {
-                message = 'An account with this email already exists.';
-              } else {
-                message = emailErrors.join(' ');
-              }
-            } else if (details is Map && details.containsKey('username')) {
-              final usernameErrors = details['username'];
-              if (usernameErrors is List &&
-                  usernameErrors.any(
-                    (e) =>
-                        e.toString().toLowerCase().contains('already exists'),
-                  )) {
-                message = 'This username is already taken.';
-              } else {
-                message = usernameErrors.join(' ');
-              }
-            } else if (err.containsKey('message')) {
-              message = err['message'].toString();
-            }
-          } else if (err.containsKey('message')) {
-            message = err['message'].toString();
-          }
-        } else if (errorData.containsKey('detail')) {
-          message = errorData['detail'].toString();
-        }
+        final failure = ApiException.fromResponse(
+          response.statusCode,
+          response.body,
+        );
+        debugPrint(
+          '[REGISTER] Registration failed: status ${response.statusCode}, '
+          'details ${failure.details}',
+        );
         return {
           'success': false,
-          'message': message,
-          'errors': errorData,
-          // Lets the screen tell a rate limit (429) from other refusals and
-          // say when to retry, without reading the server's English text.
+          // Worded by the screen: the server's English text is never shown.
+          'cause': failure,
           'status_code': response.statusCode,
           if (response.statusCode == 429)
-            'retry_after_seconds': _retryAfterSeconds(errorData),
+            'retry_after_seconds': _retryAfterSeconds(failure.details),
         };
       }
     } catch (e) {
       debugPrint('[REGISTER] Exception: $e');
-      return {'success': false, 'message': 'Error: ${e.toString()}'};
+      return {'success': false, 'cause': e};
     }
   }
 
   /// The wait the API announces in a 429: `error.details.retry_after_seconds`.
   /// Null when the field is missing or is not a whole number. The range is
   /// judged by whoever shows it. The English message text is never read.
-  static int? _retryAfterSeconds(Object? errorData) {
-    if (errorData is! Map) return null;
-    final error = errorData['error'];
-    if (error is! Map) return null;
-    final details = error['details'];
-    if (details is! Map) return null;
-    final value = details['retry_after_seconds'];
+  static int? _retryAfterSeconds(Map<String, dynamic>? details) {
+    final value = details?['retry_after_seconds'];
     return value is int ? value : null;
   }
 
@@ -225,57 +184,46 @@ class AuthService {
         debugPrint('[LOGIN] Login successful');
         return {
           'success': true,
-          'message': 'Login successful',
           'user': user,
           'access_token': accessToken,
         };
-      } else if (response.statusCode == 401) {
-        debugPrint('[LOGIN] Authentication failed - invalid credentials');
-        return {'success': false, 'message': 'Invalid email or password'};
       } else {
         debugPrint('[LOGIN] Login failed with status ${response.statusCode}');
-        final errorData = jsonDecode(response.body);
-        final backendError = errorData is Map<String, dynamic>
-            ? errorData['error'] as Map<String, dynamic>?
-            : null;
+        final failure = ApiException.fromResponse(
+          response.statusCode,
+          response.body,
+        );
         return {
           'success': false,
-          'message':
-              backendError?['message']?.toString() ??
-              errorData['detail']?.toString() ??
-              errorData.toString(),
-          'error_code':
-              backendError?['code']?.toString() ??
-              errorData['code']?.toString(),
-          'raw': errorData,
+          'cause': failure,
+          'error_code': failure.code ?? _topLevelCode(response.body),
         };
       }
     } on TimeoutException catch (e) {
       debugPrint('[LOGIN] Timeout error: $e');
-      return {
-        'success': false,
-        'message':
-            'Connection timeout. Please check your internet connection and try again.',
-      };
+      return {'success': false, 'cause': e};
     } on SocketException catch (e) {
       debugPrint('[LOGIN] Network error: $e');
-      return {
-        'success': false,
-        'message':
-            'Cannot reach server. Please check your internet connection.',
-      };
+      return {'success': false, 'cause': e};
     } on HandshakeException catch (e) {
       debugPrint('[LOGIN] SSL/TLS error: $e');
-      return {
-        'success': false,
-        'message': 'Security certificate error. Please check your connection.',
-      };
+      return {'success': false, 'cause': e};
     } on FormatException catch (e) {
       debugPrint('[LOGIN] JSON parsing error: $e');
-      return {'success': false, 'message': 'Invalid response from server.'};
+      return {'success': false, 'cause': e};
     } catch (e) {
       debugPrint('[LOGIN] Unexpected error: $e');
-      return {'success': false, 'message': 'Error: ${e.toString()}'};
+      return {'success': false, 'cause': e};
+    }
+  }
+
+  /// The `code` of a refusal that does not use the error envelope.
+  static String? _topLevelCode(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      return decoded is Map ? decoded['code']?.toString() : null;
+    } on FormatException {
+      return null;
     }
   }
 
@@ -295,49 +243,18 @@ class AuthService {
             onTimeout: () => throw TimeoutException('Connection timeout'),
           );
 
-      final responseData = response.body.isNotEmpty
-          ? jsonDecode(response.body)
-          : <String, dynamic>{};
-
       if (response.statusCode == 200) {
-        return {
-          'success': true,
-          'message': responseData['detail']?.toString() ??
-              'If an account exists for this email, a reset link has been sent.',
-        };
+        // A body that is not JSON is not the server's answer.
+        if (response.body.isNotEmpty) jsonDecode(response.body);
+        return {'success': true};
       }
 
-      final backendError = responseData is Map<String, dynamic>
-          ? responseData['error'] as Map<String, dynamic>?
-          : null;
-
       return {
         'success': false,
-        'message':
-            backendError?['message']?.toString() ??
-            responseData['detail']?.toString() ??
-            'Unable to process password reset right now.',
-      };
-    } on TimeoutException {
-      return {
-        'success': false,
-        'message': 'Connection timeout. Please try again.',
-      };
-    } on SocketException {
-      return {
-        'success': false,
-        'message': 'Cannot reach server. Please check your internet connection.',
-      };
-    } on FormatException {
-      return {
-        'success': false,
-        'message': 'Invalid response from server.',
+        'cause': ApiException.fromResponse(response.statusCode, response.body),
       };
     } catch (e) {
-      return {
-        'success': false,
-        'message': 'Error: ${e.toString()}',
-      };
+      return {'success': false, 'cause': e};
     }
   }
 
@@ -355,8 +272,19 @@ class AuthService {
   /// An answer that arrives after the session changed (sign-out, new sign-in,
   /// token already renewed by a concurrent call) neither writes nor clears
   /// anything.
-  Future<bool> refreshAccessToken() async {
+  ///
+  /// After a call that failed for the time being (any other answer, or none),
+  /// the next ones return false without reaching the server until the wait of
+  /// [refreshRetryDelays] is over; on a 429, `Retry-After` is honoured when it
+  /// is longer. A 200 or a sign-out (the one a 401 causes included) ends the
+  /// wait and restarts the sequence, as [resetRefreshWait] does. [evenOnHold]
+  /// reaches the server during a wait, for the few calls that cannot be put
+  /// off; its failure counts like any other.
+  Future<bool> refreshAccessToken({bool evenOnHold = false}) async {
+    if (_refreshOnHold && !evenOnHold) return false;
     final logoutCountAtStart = _logoutCount;
+    final holdEpochAtStart = _holdEpoch;
+    final failuresAtStart = _refreshFailures;
     final refreshToken = await getRefreshToken();
     if (refreshToken == null) return false;
 
@@ -372,17 +300,23 @@ class AuthService {
             ApiConfig.connectionTimeout,
             onTimeout: () => throw TimeoutException('Connection timeout'),
           );
-    } on TimeoutException {
-      return false;
-    } on SocketException {
-      return false;
-    } on HandshakeException {
-      return false;
-    } catch (e) {
+    } catch (_) {
+      // No answer: timeout, socket, TLS or anything else.
+      _holdRefresh(holdEpochAtStart, failuresAtStart);
       return false;
     }
 
-    if (response.statusCode != 200 && response.statusCode != 401) return false;
+    if (response.statusCode != 200 && response.statusCode != 401) {
+      _holdRefresh(
+        holdEpochAtStart,
+        failuresAtStart,
+        atLeast: response.statusCode == 429
+            ? _retryAfterHeader(response)
+            : null,
+      );
+      return false;
+    }
+    if (response.statusCode == 200) resetRefreshWait();
 
     final storedRefreshToken = await getRefreshToken();
     // No await between these checks and the writes (or the logout) below: a
@@ -416,9 +350,76 @@ class AuthService {
   /// Number of logouts so far: tells a pending refresh that one happened.
   int _logoutCount = 0;
 
+  /// Waits after refresh calls that failed for the time being: the n-th failure
+  /// in a row holds the next call for the n-th wait, the last one from then on.
+  /// The refresh route is rate limited per IP address.
+  static const List<Duration> refreshRetryDelays = [
+    Duration(seconds: 2),
+    Duration(seconds: 4),
+    Duration(seconds: 8),
+    Duration(seconds: 16),
+    Duration(seconds: 32),
+    Duration(seconds: 60),
+  ];
+
+  int _refreshFailures = 0;
+  DateTime? _heldFrom;
+  DateTime? _heldUntil;
+
+  /// Bumped whenever the sequence restarts, so that the late failure of a call
+  /// sent before that is ignored.
+  int _holdEpoch = 0;
+
+  bool get _refreshOnHold {
+    final from = _heldFrom;
+    final until = _heldUntil;
+    if (from == null || until == null) return false;
+    final now = _now();
+    // A phone clock set back must not stretch the wait.
+    return !now.isBefore(from) && now.isBefore(until);
+  }
+
+  /// Calls that were in flight together count as a single failure.
+  void _holdRefresh(
+    int epochAtStart,
+    int failuresAtStart, {
+    Duration? atLeast,
+  }) {
+    if (epochAtStart != _holdEpoch) return;
+    _refreshFailures = math.max(_refreshFailures, failuresAtStart + 1);
+    var wait =
+        refreshRetryDelays[math.min(
+              _refreshFailures,
+              refreshRetryDelays.length,
+            ) -
+            1];
+    if (atLeast != null && atLeast > wait) wait = atLeast;
+    final now = _now();
+    final until = now.add(wait);
+    final current = _heldUntil;
+    _heldFrom = now;
+    _heldUntil = current != null && current.isAfter(until) ? current : until;
+  }
+
+  /// Ends the current wait and restarts the sequence. Also called when the app
+  /// comes back to the foreground and when the network comes back.
+  void resetRefreshWait() {
+    _holdEpoch++;
+    _refreshFailures = 0;
+    _heldFrom = null;
+    _heldUntil = null;
+  }
+
+  /// The `Retry-After` header of a response, in whole seconds, or null.
+  static Duration? _retryAfterHeader(http.Response response) {
+    final seconds = int.tryParse(response.headers['retry-after']?.trim() ?? '');
+    return seconds == null || seconds <= 0 ? null : Duration(seconds: seconds);
+  }
+
   /// Logout user and clear tokens
   Future<void> logout() async {
     _logoutCount++;
+    resetRefreshWait();
     await _secureStorage.delete(key: _accessTokenKey);
     await _secureStorage.delete(key: _refreshTokenKey);
     await _prefs.remove(_userKey);

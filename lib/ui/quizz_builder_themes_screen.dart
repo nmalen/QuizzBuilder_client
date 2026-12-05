@@ -7,6 +7,7 @@ import '../providers/quizz_builder_provider.dart';
 import '../models/theme.dart' as theme_model;
 import '../providers/language_provider.dart';
 import 'credit_store_screen.dart';
+import 'error_messages.dart';
 import 'selected_themes_screen.dart';
 
 class QuizzBuilderThemesScreen extends StatefulWidget {
@@ -111,9 +112,13 @@ class _QuizzBuilderThemesScreenState extends State<QuizzBuilderThemesScreen> {
         ),
       );
     } catch (e) {
+      debugPrint('[theme_unlock] unlock failed: $e');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text(storeErrorMessage(l10n, e, themeName: themeName)),
+          backgroundColor: Colors.red,
+        ),
       );
     } finally {
       if (mounted) setState(() => _isUnlocking = false);
@@ -166,10 +171,9 @@ class _QuizzBuilderThemesScreenState extends State<QuizzBuilderThemesScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    catalog.error ??
-                        (Localizations.localeOf(context).languageCode == 'fr'
-                            ? 'Erreur inconnue'
-                            : 'Unknown error'),
+                    catalog.isRateLimited
+                        ? AppLocalizations.of(context)!.errorTooManyRequests
+                        : AppLocalizations.of(context)!.errorGenericTryAgain,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),

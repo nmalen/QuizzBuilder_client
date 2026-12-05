@@ -12,6 +12,7 @@ import '../providers/quizz_builder_provider.dart';
 import '../services/catalog_service.dart';
 import '../widgets/offline_banner.dart';
 import 'credit_store_screen.dart';
+import 'error_messages.dart';
 
 /// The origin the server records for an unlock that starts from a padlock row
 /// of the duel challenge screen (the only value it accepts).
@@ -90,10 +91,12 @@ class _PremiumThemeUnlockScreenState extends State<PremiumThemeUnlockScreen> {
         _loading = false;
       });
     } catch (e) {
+      debugPrint('[theme_unlock] loading failed: $e');
       if (!mounted) return;
+      final message = userErrorMessage(AppLocalizations.of(context)!, e);
       setState(() {
         _loading = false;
-        _error = e.toString();
+        _error = message;
       });
     }
   }
@@ -214,12 +217,18 @@ class _PremiumThemeUnlockScreenState extends State<PremiumThemeUnlockScreen> {
         SnackBar(content: Text(message), backgroundColor: Colors.green),
       );
     } catch (e) {
+      debugPrint('[theme_unlock] unlock failed: $e');
       if (!mounted) return;
       if (_singleTheme) {
         await _resyncAfterRefusal();
       } else {
+        final message = storeErrorMessage(
+          l10n,
+          e,
+          themeName: theme.getName(Localizations.localeOf(context).languageCode),
+        );
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+          SnackBar(content: Text(message), backgroundColor: Colors.red),
         );
       }
     } finally {

@@ -24,18 +24,24 @@ final _l = AppLocalizationsEn();
 /// the provider and the screen are the real ones.
 class _ExpiringGame {
   final Game g = Game();
-  final AuthService auth = AuthService();
+  late final AuthService auth = AuthService(now: g.clock.now);
   late http.Response Function() refresh;
   bool expired = false;
   int sendAttempts = 0;
   int accepted = 0;
-  int refreshCalls = 0;
+  final List<DateTime> refreshTimes = [];
   final List<DateTime> sendTimes = [];
 
+  int get refreshCalls => refreshTimes.length;
+
   /// Seconds from the first sending to each one, on the phone clock.
-  List<double> get sendOffsets => [
-    for (final t in sendTimes)
-      t.difference(sendTimes.first).inMilliseconds / 1000,
+  List<double> get sendOffsets => _sinceFirstSend(sendTimes);
+
+  /// Seconds from the first sending to each call of the refresh route.
+  List<double> get refreshOffsets => _sinceFirstSend(refreshTimes);
+
+  List<double> _sinceFirstSend(List<DateTime> times) => [
+    for (final t in times) t.difference(sendTimes.first).inMilliseconds / 1000,
   ];
 
   static http.Response renewed() =>
@@ -58,7 +64,7 @@ class _ExpiringGame {
   });
 
   MockClient get refreshClient => MockClient((request) async {
-    refreshCalls++;
+    refreshTimes.add(g.clock.now());
     return refresh();
   });
 
@@ -156,10 +162,15 @@ void main() {
       await elapse(tester, game.g.clock, const Duration(seconds: 40));
       await _settle(tester);
       expect(game.sendOffsets, offsets([0, 2, 6, 14, 20]));
+      // The last attempt falls inside the 16 s wait opened at 14 s. The call at
+      // 30 s comes from the result polling that follows.
+      expect(game.refreshOffsets, offsets([0, 2, 6, 14, 30]));
       expect(find.text(_l.duelSendRetry), findsNothing);
 
       await elapse(tester, game.g.clock, const Duration(seconds: 40));
       expect(game.sendAttempts, 5, reason: 'no retry after the deadline');
+      // 60 s of result polling: one refresh call per wait.
+      expect(game.refreshOffsets, offsets([0, 2, 6, 14, 30, 62]));
       expect(game.accepted, 0);
       expect(await game.auth.getRefreshToken(), 'refresh-1');
     },
@@ -198,9 +209,66 @@ void main() {
     await elapse(tester, game.g.clock, const Duration(seconds: 200));
     await _settle(tester);
     expect(game.sendOffsets, offsets([0, 2, 6, 14, 30, 62, 94, 126, 130]));
-    expect(game.refreshCalls, game.sendAttempts, reason: 'one per attempt');
+    // The attempts at 94 and 130 s fall inside a 60 s wait: no refresh call.
+    expect(game.refreshOffsets, offsets([0, 2, 6, 14, 30, 62, 126]));
     expect(submission.isDone, isTrue);
   });
+
+  /// Five refresh calls in a row fail, which leaves a 32 s wait running.
+  Future<void> failFiveRefreshes(
+    WidgetTester tester,
+    _ExpiringGame game,
+  ) async {
+    for (final wait in [2, 4, 8, 16, 32]) {
+      expect(await game.auth.refreshAccessToken(), isFalse);
+      if (wait != 32) game.g.clock.advance(Duration(seconds: wait));
+    }
+    expect(game.refreshCalls, 5);
+  }
+
+  duelTest(
+    'a wait already running: the first attempt asks for a token anyway',
+    (tester, game) async {
+      game.refresh = () => http.Response('{}', 503);
+      await failFiveRefreshes(tester, game);
+
+      game.refresh = _ExpiringGame.renewed;
+      final submission = await sendWithWindow(
+        tester,
+        game,
+        const Duration(seconds: 20),
+      );
+      expect(game.refreshCalls, 6);
+      expect(game.accepted, 1);
+      expect(submission.isDone, isTrue);
+    },
+  );
+
+  duelTest(
+    'a wait already running and the server still down: only the first attempt asks',
+    (tester, game) async {
+      game.refresh = () => http.Response('{}', 503);
+      await failFiveRefreshes(tester, game);
+
+      final submission = await sendWithWindow(
+        tester,
+        game,
+        const Duration(seconds: 130),
+      );
+      // That failed call opened a 60 s wait, which the next attempts respect.
+      await elapse(tester, game.g.clock, const Duration(seconds: 40));
+      await _settle(tester);
+      expect(game.sendOffsets.take(5), offsets([0, 2, 6, 14, 30]));
+      expect(game.refreshCalls, 6, reason: 'nothing during the wait');
+
+      game.refresh = _ExpiringGame.renewed;
+      await elapse(tester, game.g.clock, const Duration(seconds: 30));
+      await _settle(tester);
+      expect(game.refreshCalls, 7);
+      expect(game.accepted, 1);
+      expect(submission.isDone, isTrue);
+    },
+  );
 
   duelTest('signing out while the sending waits ends it', (tester, game) async {
     game.refresh = () => http.Response('{}', 503);

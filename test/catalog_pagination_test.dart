@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:QuizzBuilder/l10n/app_localizations_en.dart';
 import 'package:QuizzBuilder/providers/duel_provider.dart';
 import 'package:QuizzBuilder/services/catalog_service.dart';
+import 'package:QuizzBuilder/services/api_exception.dart';
 import 'package:QuizzBuilder/ui/premium_theme_unlock_screen.dart';
 
 import 'support/duel_test_support.dart';
@@ -128,23 +129,19 @@ void main() {
       expect(seen.length, 1);
     });
 
-    test('a page in error: the same error as before, no partial list', () async {
+    test('a page in error: an error with its status, no partial list', () async {
       final s = server(70, failOnPage: 2);
       await expectLater(
         http.runWithClient(() => service().getAllThemes(), () => s.client),
-        throwsA(
-          predicate((e) => e is Exception && e.toString() == 'Exception: Error: Exception: Failed to load themes: 500'),
-        ),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 500)),
       );
     });
 
-    test('a first page in error: the same error as before', () async {
+    test('a first page in error: an error with its status', () async {
       final client = MockClient((_) async => jsonResponse(500, null));
       await expectLater(
         http.runWithClient(() => service().getAllThemes(), () => client),
-        throwsA(
-          predicate((e) => e.toString() == 'Exception: Error: Exception: Failed to load themes: 500'),
-        ),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 500)),
       );
     });
 

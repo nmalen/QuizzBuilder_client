@@ -2590,6 +2590,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Privacy policy'**
   String get privacyPolicy;
+
+  /// No description provided for @errorNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to connect. Check your internet connection and try again.'**
+  String get errorNetwork;
+
+  /// No description provided for @errorSessionExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Session expired. Please sign in again.'**
+  String get errorSessionExpired;
+
+  /// No description provided for @errorServerUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is unavailable right now. Please try again later.'**
+  String get errorServerUnavailable;
+
+  /// No description provided for @storeOffersUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Some store offers couldn\'t be loaded right now.'**
+  String get storeOffersUnavailable;
+
+  /// No description provided for @storePurchaseFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The purchase didn\'t go through. Please try again.'**
+  String get storePurchaseFailed;
+
+  /// No description provided for @storeTransactionOtherAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'This purchase is already linked to another account.'**
+  String get storeTransactionOtherAccount;
+
+  /// No description provided for @authInvalidCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid email or password.'**
+  String get authInvalidCredentials;
+
+  /// No description provided for @authUsernameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'This username is already taken.'**
+  String get authUsernameTaken;
+
+  /// No description provided for @authUsernameRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'This username isn\'t accepted. Please choose another one.'**
+  String get authUsernameRejected;
+
+  /// No description provided for @authPasswordTooCommon.
+  ///
+  /// In en, this message translates to:
+  /// **'This password is too common. Please choose another one.'**
+  String get authPasswordTooCommon;
+
+  /// No description provided for @authPasswordNumeric.
+  ///
+  /// In en, this message translates to:
+  /// **'The password can\'t be made of digits only.'**
+  String get authPasswordNumeric;
+
+  /// No description provided for @authPasswordTooSimilar.
+  ///
+  /// In en, this message translates to:
+  /// **'This password is too close to your username or email. Please choose another one.'**
+  String get authPasswordTooSimilar;
+
+  /// No description provided for @authPasswordRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'This password isn\'t accepted. Please choose another one.'**
+  String get authPasswordRejected;
+
+  /// No description provided for @authRegistrationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Registration failed. Please try again.'**
+  String get authRegistrationFailed;
+
+  /// No description provided for @authLoginFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Login failed. Please try again.'**
+  String get authLoginFailed;
+
+  /// No description provided for @dailyAlreadyCompletedToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily challenge already completed today.'**
+  String get dailyAlreadyCompletedToday;
+
+  /// No description provided for @dailyResultNotSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily result could not be synced.'**
+  String get dailyResultNotSynced;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

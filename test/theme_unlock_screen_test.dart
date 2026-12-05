@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:QuizzBuilder/services/api_exception.dart';
 import 'package:QuizzBuilder/l10n/app_localizations_en.dart';
 import 'package:QuizzBuilder/l10n/app_localizations_fr.dart';
 import 'package:QuizzBuilder/models/theme.dart' as theme_model;
@@ -344,17 +345,48 @@ void main() {
       });
     });
 
-    testWidgets('a refusal still shows the server text as it is, and the screen stays', (tester) async {
-      final store = FakeCreditStore()..unlockError = Exception('Theme already unlocked');
-      await withStore(store, () async {
-        final h = await open(tester, store);
-        await tester.tap(find.text(_l.unlockThemeAction).first);
-        await tester.pumpAndSettle();
-        expect(find.text('Exception: Theme already unlocked'), findsOneWidget);
-        expect(h.closed, isFalse);
-        expect(find.text(_l.errorGenericTryAgain), findsNothing);
+    for (final entry in <String, (Object, String)>{
+      'already unlocked': (
+        const ApiException('Theme already unlocked', statusCode: 400),
+        _l.unlockThemeAlreadyUnlocked('Premium 7'),
+      ),
+      'no credit left': (
+        const ApiException(
+          'Insufficient credits. Purchase credits to unlock this theme.',
+          statusCode: 400,
+        ),
+        _l.unlockThemeNoCredits,
+      ),
+      'a token the server refuses': (
+        const ApiException(
+          'Given token not valid for any token type',
+          statusCode: 401,
+          code: ApiException.sessionExpiredCode,
+        ),
+        _l.errorSessionExpired,
+      ),
+      'a server error': (
+        const ApiException('<html></html>', statusCode: 502),
+        _l.errorServerUnavailable,
+      ),
+      'anything else': (Exception('boom'), _l.errorGenericTryAgain),
+    }.entries) {
+      testWidgets('a refusal (${entry.key}) is told in the app language, and the screen stays', (tester) async {
+        final (error, message) = entry.value;
+        final store = FakeCreditStore()..unlockError = error;
+        await withStore(store, () async {
+          final h = await open(tester, store);
+          await tester.tap(find.text(_l.unlockThemeAction).first);
+          await tester.pumpAndSettle();
+          expect(
+            find.descendant(of: find.byType(SnackBar), matching: find.text(message)),
+            findsOneWidget,
+          );
+          expect(find.textContaining('Exception'), findsNothing);
+          expect(h.closed, isFalse);
+        });
       });
-    });
+    }
 
     testWidgets('without credit the buttons are off and there is no way to the store', (tester) async {
       final store = FakeCreditStore()..balance = 0;

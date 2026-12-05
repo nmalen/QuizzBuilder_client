@@ -156,6 +156,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     final justReconnected = _wasOnline == false && isOnline;
     _wasOnline = isOnline;
     if (justReconnected) {
+      // The network is back: no reason to keep spacing token renewals out.
+      _authProvider?.authService.resetRefreshWait();
       unawaited(_syncAccessibleContentIfOnline());
     }
   }
@@ -195,6 +197,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    authProvider.authService.resetRefreshWait();
     if (authProvider.isLoggedIn) {
       // Content sync already runs on startup and reconnect (each with its
       // own cooldown/pacing); avoid firing it again on every foreground

@@ -1193,5 +1193,22 @@
   "newsEmailsTitle": "News by email",
   "newsEmailsSubtitle": "Get new features and new themes by email, only very occasionally.",
   "newsEmailsSaveError": "Couldn't save this choice. Please try again later.",
-  "privacyPolicy": "Privacy policy"
+  "privacyPolicy": "Privacy policy",
+  "errorNetwork": "Unable to connect. Check your internet connection and try again.",
+  "errorSessionExpired": "Session expired. Please sign in again.",
+  "errorServerUnavailable": "The server is unavailable right now. Please try again later.",
+  "storeOffersUnavailable": "Some store offers couldn't be loaded right now.",
+  "storePurchaseFailed": "The purchase didn't go through. Please try again.",
+  "storeTransactionOtherAccount": "This purchase is already linked to another account.",
+  "authInvalidCredentials": "Invalid email or password.",
+  "authUsernameTaken": "This username is already taken.",
+  "authUsernameRejected": "This username isn't accepted. Please choose another one.",
+  "authPasswordTooCommon": "This password is too common. Please choose another one.",
+  "authPasswordNumeric": "The password can't be made of digits only.",
+  "authPasswordTooSimilar": "This password is too close to your username or email. Please choose another one.",
+  "authPasswordRejected": "This password isn't accepted. Please choose another one.",
+  "authRegistrationFailed": "Registration failed. Please try again.",
+  "authLoginFailed": "Login failed. Please try again.",
+  "dailyAlreadyCompletedToday": "Daily challenge already completed today.",
+  "dailyResultNotSynced": "Daily result could not be synced."
 }

@@ -164,7 +164,7 @@ class ScriptedAuthService extends AuthService {
   Future<User?> getStoredUser() async => hasSession ? user : null;
 
   @override
-  Future<bool> refreshAccessToken() async {
+  Future<bool> refreshAccessToken({bool evenOnHold = false}) async {
     await Future<void>.delayed(refreshDelay);
     if (!refreshAccepted) hasSession = false;
     return refreshAccepted;

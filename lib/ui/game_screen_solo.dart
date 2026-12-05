@@ -12,6 +12,7 @@ import '../services/api_exception.dart';
 import '../services/daily_challenge_service.dart';
 import '../widgets/gradient_background.dart';
 import 'results_screen.dart';
+import 'error_messages.dart';
 
 class GameScreenSolo extends StatefulWidget {
   final int questionCount;
@@ -66,11 +67,7 @@ class _GameScreenSoloState extends State<GameScreenSolo> {
         final status = await _dailyService!.getStatus();
         if (!status.canPlayToday) {
           setState(() {
-            error = _localized(
-              context,
-              'Daily challenge already completed today.',
-              'Défi quotidien déjà terminé aujourd\'hui.',
-            );
+            error = AppLocalizations.of(context)!.dailyAlreadyCompletedToday;
             isLoading = false;
           });
           return;
@@ -171,13 +168,7 @@ class _GameScreenSoloState extends State<GameScreenSolo> {
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            _localized(
-              context,
-              'Daily result could not be synced.',
-              'Résultat quotidien non synchronisé.',
-            ),
-          ),
+          content: Text(AppLocalizations.of(context)!.dailyResultNotSynced),
         ),
       );
     }
@@ -508,9 +499,10 @@ class _GameScreenSoloState extends State<GameScreenSolo> {
                           SnackBar(content: Text(loc.questionFlagged)),
                         );
                       } catch (e) {
+                        debugPrint('[report] question report failed: $e');
                         if (!mounted) return;
                         messenger.showSnackBar(
-                          SnackBar(content: Text(loc.failedToReportError(e.toString()))),
+                          SnackBar(content: Text(loc.failedToReportError(userErrorMessage(loc, e)))),
                         );
                       }
                     },

@@ -11,6 +11,7 @@ import '../db/local_db.dart';
 import '../widgets/gradient_background.dart';
 import 'home_screen.dart';
 import 'setup_multiplayer_screen.dart';
+import 'error_messages.dart';
 
 class GameScreenMultiplayer extends StatefulWidget {
   final int playerCount;
@@ -371,9 +372,10 @@ class _GameScreenMultiplayerState extends State<GameScreenMultiplayer> {
                           SnackBar(content: Text(loc.questionFlagged)),
                         );
                       } catch (e) {
+                        debugPrint('[report] question report failed: $e');
                         if (!mounted) return;
                         messenger.showSnackBar(
-                          SnackBar(content: Text(loc.failedToReportError(e.toString()))),
+                          SnackBar(content: Text(loc.failedToReportError(userErrorMessage(loc, e)))),
                         );
                       }
                     },

@@ -18,10 +18,14 @@ import '../providers/connectivity_provider.dart';
 import '../services/catalog_service.dart';
 import '../services/credit_store_service.dart';
 import '../widgets/offline_banner.dart';
+import 'error_messages.dart';
 import 'premium_theme_unlock_screen.dart';
 
 class CreditStoreScreen extends StatefulWidget {
-  const CreditStoreScreen({super.key});
+  /// Replaces the device store (tests).
+  final InAppPurchase? inAppPurchase;
+
+  const CreditStoreScreen({super.key, this.inAppPurchase});
 
   @override
   State<CreditStoreScreen> createState() => _CreditStoreScreenState();
@@ -49,7 +53,8 @@ class _CreditStoreScreenState extends State<CreditStoreScreen> {
   // throttled per user (10/hour on /credit-purchases/verify/).
   static bool _hasAttemptedSessionGoogleRestore = false;
 
-  final InAppPurchase _inAppPurchase = InAppPurchase.instance;
+  late final InAppPurchase _inAppPurchase =
+      widget.inAppPurchase ?? InAppPurchase.instance;
 
   late final CreditStoreService _service;
   late final CatalogService _catalogService;
@@ -77,10 +82,12 @@ class _CreditStoreScreenState extends State<CreditStoreScreen> {
     _purchaseSub = _inAppPurchase.purchaseStream.listen(
       _onPurchaseUpdates,
       onError: (Object error) {
+        debugPrint('[credit_store] purchase stream error: $error');
         if (!mounted) return;
+        final l10n = AppLocalizations.of(context)!;
         setState(() {
           _purchaseInProgress = false;
-          _error = _storeAvailable ? 'Purchase stream error: $error' : null;
+          _error = _storeAvailable ? l10n.errorGenericTryAgain : null;
         });
       },
     );
@@ -128,7 +135,9 @@ class _CreditStoreScreenState extends State<CreditStoreScreen> {
               .toInt();
 
       List<ProductDetails> products = const [];
-      String? storeError;
+      // Why offers are missing is only logged. A device without a store is not
+      // such a case: it has its own banner.
+      var offersMissing = false;
       if (available && filteredPacks.isNotEmpty) {
         final ids = filteredPacks
             .map(_productIdForPack)
@@ -138,23 +147,26 @@ class _CreditStoreScreenState extends State<CreditStoreScreen> {
         if (ids.isNotEmpty) {
           final response = await _inAppPurchase.queryProductDetails(ids);
           products = response.productDetails;
-          if (response.error != null) {
-            storeError = 'Store query failed: ${response.error!.message}';
-          } else if (response.notFoundIDs.isNotEmpty) {
-            storeError =
-                'Store products not found: ${response.notFoundIDs.join(', ')}';
-          } else if (products.isEmpty) {
-            storeError =
-                'No Store products returned for configured pack product IDs.';
+          offersMissing =
+              response.error != null ||
+              response.notFoundIDs.isNotEmpty ||
+              products.isEmpty;
+          if (offersMissing) {
+            debugPrint(
+              '[credit_store] store offers: query error ${response.error}, '
+              'not found ${response.notFoundIDs}, ${products.length} returned',
+            );
           }
         } else {
-          storeError = 'No iOS product IDs configured for active credit packs.';
+          offersMissing = true;
+          debugPrint('[credit_store] no product id for the active packs');
         }
-      } else if (!available) {
-        storeError = 'In-app purchase store is unavailable on this device.';
       }
 
       if (!mounted) return;
+      final storeError = offersMissing
+          ? AppLocalizations.of(context)!.storeOffersUnavailable
+          : null;
       setState(() {
         _storeAvailable = available;
         _packs = filteredPacks;
@@ -165,10 +177,12 @@ class _CreditStoreScreenState extends State<CreditStoreScreen> {
         _loading = false;
       });
     } catch (e) {
+      debugPrint('[credit_store] loading failed: $e');
       if (!mounted) return;
+      final message = userErrorMessage(AppLocalizations.of(context)!, e);
       setState(() {
         _loading = false;
-        _error = e.toString();
+        _error = message;
       });
     }
 
@@ -269,13 +283,14 @@ class _CreditStoreScreenState extends State<CreditStoreScreen> {
           }
           break;
         case PurchaseStatus.error:
+          debugPrint('[credit_store] purchase refused: ${purchase.error}');
           if (mounted) {
             setState(() {
               _purchaseInProgress = false;
             });
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(purchase.error?.message ?? 'Purchase failed.'),
+                content: Text(AppLocalizations.of(context)!.storePurchaseFailed),
                 backgroundColor: Colors.red,
               ),
             );
@@ -325,7 +340,7 @@ class _CreditStoreScreenState extends State<CreditStoreScreen> {
           .where((p) => _productIdForPack(p) == purchase.productID)
           .toList();
       if (matches.isEmpty) {
-        throw Exception(l10n.storeUnknownProductId(purchase.productID));
+        throw UnknownStoreProductException(purchase.productID);
       }
       final pack = matches.first;
       final packageInfo = await PackageInfo.fromPlatform();
@@ -381,10 +396,12 @@ class _CreditStoreScreenState extends State<CreditStoreScreen> {
         await _completeAndroidPurchaseSafely(purchase);
       }
     } catch (e) {
+      debugPrint('[credit_store] purchase verification failed: $e');
       if (!mounted) return;
+      final message = storeErrorMessage(AppLocalizations.of(context)!, e);
       setState(() {
         _purchaseInProgress = false;
-        _error = e.toString();
+        _error = message;
       });
 
       if (isAndroid) {
@@ -402,7 +419,9 @@ class _CreditStoreScreenState extends State<CreditStoreScreen> {
     final l10n = AppLocalizations.of(context)!;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(l10n.storeVerificationFailed(error.toString())),
+        content: Text(
+          l10n.storeVerificationFailed(storeErrorMessage(l10n, error)),
+        ),
         backgroundColor: Colors.red,
       ),
     );
@@ -720,7 +739,7 @@ class _CreditStoreScreenState extends State<CreditStoreScreen> {
       await _inAppPurchase.restorePurchases();
 
       await Future<void>.delayed(const Duration(seconds: 2));
-      final credits = await _service.getMyCredits();
+      final credits = await _service.getMyCredits(refreshEvenOnHold: true);
 
       if (!mounted) return;
       setState(() {
@@ -738,13 +757,15 @@ class _CreditStoreScreenState extends State<CreditStoreScreen> {
         ),
       );
     } catch (e) {
+      debugPrint('[credit_store] restore failed: $e');
       if (!mounted) return;
+      final message = storeErrorMessage(l10n, e);
       setState(() {
-        _error = e.toString();
+        _error = message;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(l10n.storeRestoreFailed(e.toString())),
+          content: Text(l10n.storeRestoreFailed(message)),
           backgroundColor: Colors.red,
         ),
       );

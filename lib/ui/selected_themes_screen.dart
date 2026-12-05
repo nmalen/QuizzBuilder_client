@@ -12,6 +12,7 @@ import '../providers/connectivity_provider.dart';
 import '../widgets/gradient_background.dart';
 import '../widgets/offline_banner.dart';
 import 'credit_store_screen.dart';
+import 'error_messages.dart';
 import 'game_screen_solo.dart';
 import 'setup_multiplayer_screen.dart';
 
@@ -173,9 +174,13 @@ class _SelectedThemesScreenState extends State<SelectedThemesScreen> {
         ),
       );
     } catch (e) {
+      debugPrint('[theme_unlock] unlock failed: $e');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text(storeErrorMessage(l10n, e, themeName: themeName)),
+          backgroundColor: Colors.red,
+        ),
       );
     } finally {
       if (mounted) setState(() => _isUnlocking = false);

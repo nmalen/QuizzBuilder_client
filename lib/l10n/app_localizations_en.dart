@@ -1474,4 +1474,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyPolicy => 'Privacy policy';
+
+  @override
+  String get errorNetwork => 'Unable to connect. Check your internet connection and try again.';
+
+  @override
+  String get errorSessionExpired => 'Session expired. Please sign in again.';
+
+  @override
+  String get errorServerUnavailable => 'The server is unavailable right now. Please try again later.';
+
+  @override
+  String get storeOffersUnavailable => 'Some store offers couldn\'t be loaded right now.';
+
+  @override
+  String get storePurchaseFailed => 'The purchase didn\'t go through. Please try again.';
+
+  @override
+  String get storeTransactionOtherAccount => 'This purchase is already linked to another account.';
+
+  @override
+  String get authInvalidCredentials => 'Invalid email or password.';
+
+  @override
+  String get authUsernameTaken => 'This username is already taken.';
+
+  @override
+  String get authUsernameRejected => 'This username isn\'t accepted. Please choose another one.';
+
+  @override
+  String get authPasswordTooCommon => 'This password is too common. Please choose another one.';
+
+  @override
+  String get authPasswordNumeric => 'The password can\'t be made of digits only.';
+
+  @override
+  String get authPasswordTooSimilar => 'This password is too close to your username or email. Please choose another one.';
+
+  @override
+  String get authPasswordRejected => 'This password isn\'t accepted. Please choose another one.';
+
+  @override
+  String get authRegistrationFailed => 'Registration failed. Please try again.';
+
+  @override
+  String get authLoginFailed => 'Login failed. Please try again.';
+
+  @override
+  String get dailyAlreadyCompletedToday => 'Daily challenge already completed today.';
+
+  @override
+  String get dailyResultNotSynced => 'Daily result could not be synced.';
 }

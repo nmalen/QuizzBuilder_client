@@ -7,7 +7,7 @@ import '../providers/language_provider.dart';
 import '../widgets/paste_invitation_code_button.dart';
 import 'push_permission_prompt.dart';
 import '../utils/invitation_link.dart';
-import '../utils/register_throttle_message.dart';
+import 'error_messages.dart';
 
 class AuthScreen extends StatefulWidget {
   final String? infoMessage;
@@ -61,11 +61,8 @@ class _AuthScreenState extends State<AuthScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final authProvider = context.read<AuthProvider>();
-      final successMsg = authProvider.successMessage;
-      if (successMsg != null && successMsg.isNotEmpty) {
-        debugPrint(
-          '[AuthScreen] found successMessage in provider: $successMsg',
-        );
+      if (authProvider.registrationPending) {
+        debugPrint('[AuthScreen] a registration is waiting to be announced');
         showDialog(
           context: context,
           barrierDismissible: false,
@@ -96,7 +93,7 @@ class _AuthScreenState extends State<AuthScreen> {
             actions: [
               TextButton(
                 onPressed: () {
-                  authProvider.clearSuccessMessage();
+                  authProvider.clearRegistrationPending();
                   Navigator.of(ctx).pop();
                 },
                 child: Text(AppLocalizations.of(context)?.ok ?? 'OK'),
@@ -227,13 +224,12 @@ class _AuthScreenState extends State<AuthScreen> {
       return;
     }
 
+    final failure = authProvider.error;
     final message = success
-        ? (authProvider.lastMessage?.isNotEmpty == true
-              ? authProvider.lastMessage!
-              : localizations.passwordResetEmailSent)
-        : (authProvider.error?.isNotEmpty == true
-              ? authProvider.error!
-              : localizations.passwordResetError);
+        ? localizations.passwordResetEmailSent
+        : failure != null
+        ? authErrorMessage(localizations, failure)
+        : localizations.passwordResetError;
     _showSnack(message);
   }
 
@@ -269,13 +265,10 @@ class _AuthScreenState extends State<AuthScreen> {
         } else {
           // Show error message when login fails
           final error = context.read<AuthProvider>().error;
-          final message =
-              error ??
-              _localized(
-                context,
-                'Login failed. Please try again.',
-                'Échec de la connexion. Veuillez réessayer.',
-              );
+          final l10n = AppLocalizations.of(context)!;
+          final message = error == null
+              ? l10n.authLoginFailed
+              : authErrorMessage(l10n, error);
           debugPrint('[AuthScreen] login failed, showing error: "$message"');
           _showSnack(message);
         }
@@ -321,17 +314,7 @@ class _AuthScreenState extends State<AuthScreen> {
         String message;
         if (success) {
           debugPrint('[AuthScreen] success branch ENTERED');
-          // Use lastMessage from provider if available, else fallback to localized string
-          debugPrint('[AuthScreen] registration success, preparing message');
-          final backendMsg = context.read<AuthProvider>().lastMessage;
-          message = (backendMsg != null && backendMsg.isNotEmpty)
-              ? backendMsg
-              : (AppLocalizations.of(context)?.registrationSuccessful ??
-                    _localized(
-                      context,
-                      'Registration successful! Please check your email and click the link to validate your registration.',
-                      'Inscription réussie ! Veuillez vérifier votre email et cliquer sur le lien de validation.',
-                    ));
+          message = AppLocalizations.of(context)!.registrationSuccessful;
           // Switch to login mode and show snackbar without leaving the screen
           if (mounted) {
             debugPrint('[AuthScreen] toggling to login and resetting form');
@@ -349,33 +332,11 @@ class _AuthScreenState extends State<AuthScreen> {
             _showSnack(message);
           }
         } else {
-          final registerAuth = context.read<AuthProvider>();
-          final error = registerAuth.error;
-          final localizations = AppLocalizations.of(context);
-          if (registerAuth.registerThrottled && localizations != null) {
-            // Rate limit (429): a translated message and the wait the API
-            // announces, not the server's English text.
-            message = registerThrottledText(
-              localizations,
-              registerAuth.registerRetryAfterSeconds,
-            );
-          } else if (error != null && error.toLowerCase().contains('email')) {
-            message =
-                AppLocalizations.of(context)?.emailAlreadyExists ??
-                _localized(
-                  context,
-                  'An account with this email already exists.',
-                  'Un compte avec cet email existe déjà.',
-                );
-          } else {
-            message =
-                error ??
-                _localized(
-                  context,
-                  'Registration failed. Please try again.',
-                  'Échec de l’inscription. Veuillez réessayer.',
-                );
-          }
+          final error = context.read<AuthProvider>().error;
+          final l10n = AppLocalizations.of(context)!;
+          message = error == null
+              ? l10n.authRegistrationFailed
+              : authErrorMessage(l10n, error);
           debugPrint(
             '[AuthScreen] registration failed, calling _showSnack with error: "$message"',
           );
@@ -598,12 +559,10 @@ class _AuthScreenState extends State<AuthScreen> {
                                     ),
                                   ),
                                   child: Text(
-                                    authProvider.errorCode ==
-                                            'account_pending_deletion'
-                                        ? AppLocalizations.of(
-                                            context,
-                                          )!.pendingDeletionLoginBlockedMessage
-                                        : authProvider.error!,
+                                    authErrorMessage(
+                                      AppLocalizations.of(context)!,
+                                      authProvider.error!,
+                                    ),
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 14,

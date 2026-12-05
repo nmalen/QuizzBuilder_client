@@ -12,6 +12,10 @@ class ApiException implements Exception {
   /// Code used by [ApiException.network] when no HTTP answer was received.
   static const String networkErrorCode = 'network_error';
 
+  /// Code of a 401 that left no session behind: the server refused the
+  /// refresh token.
+  static const String sessionExpiredCode = 'session_expired';
+
   final int? statusCode;
   final String message;
 
@@ -70,6 +74,8 @@ class ApiException implements Exception {
   bool get isRateLimited => statusCode == 429;
 
   bool get isNetworkError => code == networkErrorCode;
+
+  bool get isSessionExpired => code == sessionExpiredCode;
 
   @override
   String toString() => message;

@@ -42,11 +42,10 @@ class _GameModeScreenState extends State<GameModeScreen> {
         return;
       }
 
+      final sessionExpired = AppLocalizations.of(context)!.errorSessionExpired;
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(
-          builder: (_) => const AuthScreen(
-            infoMessage: 'Session expired. Please sign in again.',
-          ),
+          builder: (_) => AuthScreen(infoMessage: sessionExpired),
         ),
         (route) => false,
       );

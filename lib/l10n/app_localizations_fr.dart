@@ -1474,4 +1474,55 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get privacyPolicy => 'Politique de confidentialité';
+
+  @override
+  String get errorNetwork => 'Connexion impossible. Vérifiez votre connexion internet puis réessayez.';
+
+  @override
+  String get errorSessionExpired => 'Session expirée. Veuillez vous reconnecter.';
+
+  @override
+  String get errorServerUnavailable => 'Le serveur est indisponible pour le moment. Veuillez réessayer plus tard.';
+
+  @override
+  String get storeOffersUnavailable => 'Certaines offres de la boutique n\'ont pas pu être chargées pour le moment.';
+
+  @override
+  String get storePurchaseFailed => 'L\'achat n\'a pas abouti. Merci de réessayer.';
+
+  @override
+  String get storeTransactionOtherAccount => 'Cet achat est déjà associé à un autre compte.';
+
+  @override
+  String get authInvalidCredentials => 'Email ou mot de passe incorrect.';
+
+  @override
+  String get authUsernameTaken => 'Ce nom d\'utilisateur est déjà pris.';
+
+  @override
+  String get authUsernameRejected => 'Ce nom d\'utilisateur n\'est pas accepté. Choisissez-en un autre.';
+
+  @override
+  String get authPasswordTooCommon => 'Ce mot de passe est trop courant. Choisissez-en un autre.';
+
+  @override
+  String get authPasswordNumeric => 'Le mot de passe ne peut pas contenir uniquement des chiffres.';
+
+  @override
+  String get authPasswordTooSimilar => 'Ce mot de passe ressemble trop à votre nom d\'utilisateur ou à votre email. Choisissez-en un autre.';
+
+  @override
+  String get authPasswordRejected => 'Ce mot de passe n\'est pas accepté. Choisissez-en un autre.';
+
+  @override
+  String get authRegistrationFailed => 'Échec de l’inscription. Veuillez réessayer.';
+
+  @override
+  String get authLoginFailed => 'Échec de la connexion. Veuillez réessayer.';
+
+  @override
+  String get dailyAlreadyCompletedToday => 'Défi quotidien déjà terminé aujourd\'hui.';
+
+  @override
+  String get dailyResultNotSynced => 'Résultat quotidien non synchronisé.';
 }

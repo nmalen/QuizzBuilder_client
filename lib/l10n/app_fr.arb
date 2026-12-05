@@ -1193,5 +1193,22 @@
   "newsEmailsTitle": "Nouveautés par e-mail",
   "newsEmailsSubtitle": "Recevez de manière très ponctuelle les nouvelles fonctions et les nouveaux thèmes.",
   "newsEmailsSaveError": "Impossible d'enregistrer ce choix. Réessaie plus tard.",
-  "privacyPolicy": "Politique de confidentialité"
+  "privacyPolicy": "Politique de confidentialité",
+  "errorNetwork": "Connexion impossible. Vérifiez votre connexion internet puis réessayez.",
+  "errorSessionExpired": "Session expirée. Veuillez vous reconnecter.",
+  "errorServerUnavailable": "Le serveur est indisponible pour le moment. Veuillez réessayer plus tard.",
+  "storeOffersUnavailable": "Certaines offres de la boutique n'ont pas pu être chargées pour le moment.",
+  "storePurchaseFailed": "L'achat n'a pas abouti. Merci de réessayer.",
+  "storeTransactionOtherAccount": "Cet achat est déjà associé à un autre compte.",
+  "authInvalidCredentials": "Email ou mot de passe incorrect.",
+  "authUsernameTaken": "Ce nom d'utilisateur est déjà pris.",
+  "authUsernameRejected": "Ce nom d'utilisateur n'est pas accepté. Choisissez-en un autre.",
+  "authPasswordTooCommon": "Ce mot de passe est trop courant. Choisissez-en un autre.",
+  "authPasswordNumeric": "Le mot de passe ne peut pas contenir uniquement des chiffres.",
+  "authPasswordTooSimilar": "Ce mot de passe ressemble trop à votre nom d'utilisateur ou à votre email. Choisissez-en un autre.",
+  "authPasswordRejected": "Ce mot de passe n'est pas accepté. Choisissez-en un autre.",
+  "authRegistrationFailed": "Échec de l’inscription. Veuillez réessayer.",
+  "authLoginFailed": "Échec de la connexion. Veuillez réessayer.",
+  "dailyAlreadyCompletedToday": "Défi quotidien déjà terminé aujourd'hui.",
+  "dailyResultNotSynced": "Résultat quotidien non synchronisé."
 }

@@ -204,12 +204,19 @@ class DuelService {
 
   /// Sends my answers (1-4 or null per question), once. Sending the same list
   /// again is safe; a different one is refused (`answers_already_submitted`).
-  Future<Duel> submitAnswers(int duelId, List<int?> answers) async {
+  /// [refreshEvenOnHold] renews an expired access token even while refresh
+  /// calls are being spaced out.
+  Future<Duel> submitAnswers(
+    int duelId,
+    List<int?> answers, {
+    bool refreshEvenOnHold = false,
+  }) async {
     final response = await _send(
       'POST',
       'duels/$duelId/answers/',
       expected: {200},
       body: {'answers': answers},
+      refreshEvenOnHold: refreshEvenOnHold,
     );
     return Duel.fromJson(_object(response));
   }
@@ -221,12 +228,15 @@ class DuelService {
     String path, {
     required Set<int> expected,
     Map<String, Object?>? body,
+    bool refreshEvenOnHold = false,
   }) async {
     http.Response response;
     try {
       response = await _once(method, path, body);
       if (response.statusCode == 401 &&
-          await authService.refreshAccessToken()) {
+          await authService.refreshAccessToken(
+            evenOnHold: refreshEvenOnHold,
+          )) {
         response = await _once(method, path, body);
       }
     } on TimeoutException {

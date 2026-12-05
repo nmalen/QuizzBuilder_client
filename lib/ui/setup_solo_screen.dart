@@ -28,7 +28,7 @@ class _SetupSoloScreenState extends State<SetupSoloScreen> {
   late List<String> _selectedDifficulties;
   DailyChallengeStatus? _dailyStatus;
   bool _dailyLoading = false;
-  String? _dailyError;
+  bool _dailyFailed = false;
   bool _dailyOffline = false;
 
   @override
@@ -44,7 +44,7 @@ class _SetupSoloScreenState extends State<SetupSoloScreen> {
   Future<void> _loadDailyStatus() async {
     setState(() {
       _dailyLoading = true;
-      _dailyError = null;
+      _dailyFailed = false;
       _dailyOffline = false;
     });
 
@@ -68,7 +68,7 @@ class _SetupSoloScreenState extends State<SetupSoloScreen> {
         if (!isOnline) {
           _dailyOffline = true;
         } else {
-          _dailyError = e.toString();
+          _dailyFailed = true;
         }
       });
     } finally {
@@ -242,7 +242,7 @@ class _SetupSoloScreenState extends State<SetupSoloScreen> {
                     ),
                   ),
                 )
-              else if (_dailyError != null)
+              else if (_dailyFailed)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 20),
                   child: Text(

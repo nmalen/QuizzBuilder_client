@@ -15,6 +15,7 @@ import 'package:QuizzBuilder/l10n/app_localizations.dart';
 import 'package:QuizzBuilder/l10n/app_localizations_en.dart';
 import 'package:QuizzBuilder/l10n/app_localizations_fr.dart';
 import 'package:QuizzBuilder/providers/auth_provider.dart';
+import 'package:QuizzBuilder/services/api_exception.dart';
 import 'package:QuizzBuilder/providers/connectivity_provider.dart';
 import 'package:QuizzBuilder/providers/invitation_link_provider.dart';
 import 'package:QuizzBuilder/providers/language_provider.dart';
@@ -393,7 +394,10 @@ void main() {
         // …and what reached the service is what was ticked.
         expect(service.optIns, [true]);
 
-        service.gate.complete({'success': false, 'message': 'refused'});
+        service.gate.complete({
+          'success': false,
+          'cause': const ApiException('refused', statusCode: 400),
+        });
         await tester.pumpAndSettle();
         expect(find.byType(AuthScreen), findsOneWidget);
       },

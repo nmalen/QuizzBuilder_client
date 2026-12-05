@@ -267,11 +267,17 @@ class DuelProvider extends ChangeNotifier {
     unawaited(() async {
       // Attempts that failed because the access token could not be renewed.
       var unrenewedAttempts = 0;
+      // The first attempt asks for a new token even if an earlier failure still
+      // spaces refresh calls out: the answers have a deadline.
+      var firstAttempt = true;
       while (true) {
+        final refreshEvenOnHold = firstAttempt;
+        firstAttempt = false;
         try {
           submission.duel = await service.submitAnswers(
             duelId,
             submission.answers,
+            refreshEvenOnHold: refreshEvenOnHold,
           );
           break;
         } on ApiException catch (e) {

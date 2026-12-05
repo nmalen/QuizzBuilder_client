@@ -14,6 +14,7 @@ import 'package:QuizzBuilder/l10n/app_localizations_fr.dart';
 import 'package:QuizzBuilder/providers/auth_provider.dart';
 import 'package:QuizzBuilder/providers/invitation_link_provider.dart';
 import 'package:QuizzBuilder/providers/language_provider.dart';
+import 'package:QuizzBuilder/services/api_exception.dart';
 import 'package:QuizzBuilder/services/auth_service.dart';
 import 'package:QuizzBuilder/ui/auth_screen.dart';
 import 'package:QuizzBuilder/utils/register_throttle_message.dart';
@@ -63,7 +64,7 @@ class _StubService extends AuthService {
 
 Map<String, dynamic> _refused({int status = 429, Object? retryAfter}) => {
   'success': false,
-  'message': _serverText,
+  'cause': ApiException(_serverText, statusCode: status),
   'status_code': status,
   if (status == 429) 'retry_after_seconds': retryAfter,
 };
@@ -271,10 +272,16 @@ void main() {
     testWidgets('another refusal keeps its own message', (tester) async {
       final shown = await refusedMessage(tester, 'en', {
         'success': false,
-        'message': 'This username is already taken.',
+        'cause': const ApiException(
+          'bad',
+          statusCode: 400,
+          details: {
+            'username': ['A user with that username already exists.'],
+          },
+        ),
         'status_code': 400,
       });
-      expect(shown, contains('This username is already taken.'));
+      expect(shown, contains(_en.authUsernameTaken));
       expect(shown, isNot(contains('sign-ups')));
     });
   });

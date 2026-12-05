@@ -1,6 +1,7 @@
 // (empty)
 
 import 'package:http/http.dart' as http;
+import 'dart:async';
 import 'dart:convert';
 import '../config/api_config.dart';
 import '../models/category.dart';
@@ -8,6 +9,7 @@ import '../models/theme.dart';
 import '../models/stats.dart';
 import '../models/question.dart';
 import 'api_exception.dart';
+import 'api_failure.dart';
 import 'auth_service.dart';
 import '../db/local_db.dart';
 
@@ -29,7 +31,7 @@ class CatalogService {
             body: body,
           ).timeout(
             ApiConfig.connectionTimeout,
-            onTimeout: () => throw Exception('Connection timeout'),
+            onTimeout: () => throw TimeoutException('Connection timeout'),
           );
         }
 
@@ -53,14 +55,11 @@ class CatalogService {
         return;
       }
 
-      final errorDetail = _extractApiErrorMessage(response.body);
-      if (errorDetail != null) {
-        throw Exception(
-          'Failed to report question error: ${response.statusCode} ($errorDetail)',
-        );
-      }
-
-      throw Exception('Failed to report question error: ${response.statusCode}');
+      throw await apiFailure(
+        authService,
+        response,
+        fallbackMessage: 'Failed to report question error',
+      );
     }
 
   bool _isAlreadyFlaggedResponse(String responseBody) {
@@ -176,7 +175,7 @@ class CatalogService {
         .get(Uri.parse(url), headers: headers)
         .timeout(
           ApiConfig.connectionTimeout,
-          onTimeout: () => throw Exception('Connection timeout'),
+          onTimeout: () => throw TimeoutException('Connection timeout'),
         );
 
     if (response.statusCode == 401) {
@@ -187,7 +186,7 @@ class CatalogService {
             .get(Uri.parse(url), headers: retryHeaders)
             .timeout(
               ApiConfig.connectionTimeout,
-              onTimeout: () => throw Exception('Connection timeout'),
+              onTimeout: () => throw TimeoutException('Connection timeout'),
             );
       }
     }
@@ -335,39 +334,39 @@ class CatalogService {
   /// the proxy that link can carry another scheme or lose the path prefix. The
   /// first page is asked exactly as it always was; the reading stops when
   /// `next` is empty, and a bare list (no pagination) is still accepted. A
-  /// page in error fails the whole reading with the error it always gave, and
-  /// more than [maxThemePages] pages is an error too: a partial list is never
-  /// presented as the full catalog.
+  /// page in error fails the whole reading (an `ApiException` with its status),
+  /// and more than [maxThemePages] pages is an error too: a partial list is
+  /// never presented as the full catalog.
   Future<List<Theme>> getAllThemes({bool? isFree}) async {
-    try {
-      final items = <dynamic>[];
-      for (var page = 1; page <= maxThemePages; page++) {
-        final query = [
-          if (isFree != null) 'is_free=$isFree',
-          if (page > 1) 'page=$page',
-        ].join('&');
-        final response = await _authorizedGet(
-          '$baseUrl${ApiConfig.themesEndpoint}${query.isEmpty ? '' : '?$query'}',
+    final items = <dynamic>[];
+    for (var page = 1; page <= maxThemePages; page++) {
+      final query = [
+        if (isFree != null) 'is_free=$isFree',
+        if (page > 1) 'page=$page',
+      ].join('&');
+      final response = await _authorizedGet(
+        '$baseUrl${ApiConfig.themesEndpoint}${query.isEmpty ? '' : '?$query'}',
+      );
+      if (response.statusCode != 200) {
+        throw await apiFailure(
+          authService,
+          response,
+          fallbackMessage: 'Failed to load themes',
         );
-        if (response.statusCode != 200) {
-          throw Exception('Failed to load themes: ${response.statusCode}');
-        }
-        final decoded = jsonDecode(response.body);
-        if (decoded is List) {
-          items.addAll(decoded);
-          return _themesFrom(items);
-        }
-        if (decoded is! Map<String, dynamic> || decoded['results'] is! List) {
-          throw const FormatException('Unexpected API payload format');
-        }
-        items.addAll(decoded['results'] as List);
-        final next = decoded['next'];
-        if (next is! String || next.trim().isEmpty) return _themesFrom(items);
       }
-      throw Exception('More than $maxThemePages pages of themes');
-    } catch (e) {
-      throw Exception('Error: ${e.toString()}');
+      final decoded = jsonDecode(response.body);
+      if (decoded is List) {
+        items.addAll(decoded);
+        return _themesFrom(items);
+      }
+      if (decoded is! Map<String, dynamic> || decoded['results'] is! List) {
+        throw const FormatException('Unexpected API payload format');
+      }
+      items.addAll(decoded['results'] as List);
+      final next = decoded['next'];
+      if (next is! String || next.trim().isEmpty) return _themesFrom(items);
     }
+    throw Exception('More than $maxThemePages pages of themes');
   }
 
   List<Theme> _themesFrom(List<dynamic> items) =>
@@ -375,21 +374,20 @@ class CatalogService {
 
   /// Fetch catalog statistics (totals)
   Future<CatalogStats> getStatistics() async {
-    try {
-      final response = await _authorizedGet('$baseUrl${ApiConfig.statisticsEndpoint}')
-          .timeout(
-            ApiConfig.connectionTimeout,
-            onTimeout: () => throw Exception('Connection timeout'),
-          );
+    final response = await _authorizedGet('$baseUrl${ApiConfig.statisticsEndpoint}')
+        .timeout(
+          ApiConfig.connectionTimeout,
+          onTimeout: () => throw TimeoutException('Connection timeout'),
+        );
 
-      if (response.statusCode == 200) {
-        final Map<String, dynamic> data = jsonDecode(response.body);
-        return CatalogStats.fromJson(data);
-      } else {
-        throw Exception('Failed to load statistics: ${response.statusCode}');
-      }
-    } catch (e) {
-      throw Exception('Error: ${e.toString()}');
+    if (response.statusCode != 200) {
+      throw await apiFailure(
+        authService,
+        response,
+        fallbackMessage: 'Failed to load statistics',
+      );
     }
+    final Map<String, dynamic> data = jsonDecode(response.body);
+    return CatalogStats.fromJson(data);
   }
 }
