@@ -35,6 +35,8 @@ class _AuthScreenState extends State<AuthScreen> {
   // unticked; read into a local before the registration call, because the
   // router swaps this screen for the splash while the request runs.
   bool _newsEmailsOptIn = false;
+  // A password reset request is on its way: its link is off until then.
+  bool _passwordResetPending = false;
   final _formKey = GlobalKey<FormState>();
 
   String _localized(BuildContext context, String en, String fr) {
@@ -217,12 +219,14 @@ class _AuthScreenState extends State<AuthScreen> {
     }
 
     final authProvider = context.read<AuthProvider>();
+    setState(() => _passwordResetPending = true);
     final success = await authProvider.requestPasswordReset(
       email: submittedEmail,
     );
     if (!mounted) {
       return;
     }
+    setState(() => _passwordResetPending = false);
 
     final failure = authProvider.error;
     final message = success
@@ -812,7 +816,9 @@ class _AuthScreenState extends State<AuthScreen> {
                                       Align(
                                         alignment: Alignment.centerRight,
                                         child: TextButton(
-                                          onPressed: authProvider.isLoading
+                                          onPressed:
+                                              authProvider.isLoading ||
+                                                  _passwordResetPending
                                               ? null
                                               : _handleForgotPassword,
                                           child: Text(

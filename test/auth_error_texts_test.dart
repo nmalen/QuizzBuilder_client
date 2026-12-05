@@ -230,7 +230,8 @@ void main() {
         );
         await tester.tap(find.widgetWithText(FilledButton, _en.sendResetLink));
         await pumpFor(tester, const Duration(seconds: 2));
-        expect(find.text(_en.passwordResetError), findsOneWidget);
+        // In the dialog, and in the red box behind it.
+        expect(find.text(_en.passwordResetError), findsNWidgets(2));
         expect(find.textContaining('server text'), findsNothing);
       },
     );

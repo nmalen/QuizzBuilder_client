@@ -165,23 +165,28 @@ class AuthProvider extends ChangeNotifier {
   }
 
   /// Request a password reset email.
+  ///
+  /// Leaves [isLoading] alone: the sign-in screen stays up and announces the
+  /// outcome itself. That screen stays usable meanwhile, so an answer arriving
+  /// after a sign-in, sign-up or sign-out has started leaves [error] to it.
   Future<bool> requestPasswordReset({required String email}) async {
-    _isLoading = true;
     _error = null;
     _errorCode = null;
     notifyListeners();
 
+    // Each of those actions raises [isLoading] and tells the listeners.
+    var overtaken = false;
+    void watchOtherActions() => overtaken = overtaken || _isLoading;
+    addListener(watchOtherActions);
     final result = await _authService.requestPasswordReset(email: email);
+    removeListener(watchOtherActions);
 
-    _isLoading = false;
-
-    if (result['success']) {
-      _error = null;
-    } else {
-      _error = AuthFailure(AuthAction.passwordReset, result['cause'] as Object);
+    if (!overtaken) {
+      _error = result['success']
+          ? null
+          : AuthFailure(AuthAction.passwordReset, result['cause'] as Object);
+      notifyListeners();
     }
-
-    notifyListeners();
     return result['success'];
   }
 
