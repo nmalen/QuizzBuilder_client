@@ -252,17 +252,23 @@ class _CreditStoreScreenState extends State<CreditStoreScreen> {
       _error = null;
     });
 
-    final started = await _inAppPurchase.buyConsumable(
-      purchaseParam: purchaseParam,
-      // Android: the server now consumes the purchase after granting credits
-      // (see backend), so the client must not auto-consume - that would
-      // finalize the token with Google before we know the purchase was ever
-      // credited. iOS has no equivalent server-side consumption and its
-      // plugin asserts autoConsume must stay true (StoreKit consumables are
-      // only "consumed" locally via completePurchase/finishTransaction), so
-      // this must never be false there.
-      autoConsume: Platform.isAndroid ? false : true,
-    );
+    var started = false;
+    try {
+      started = await _inAppPurchase.buyConsumable(
+        purchaseParam: purchaseParam,
+        // Android: the server now consumes the purchase after granting credits
+        // (see backend), so the client must not auto-consume - that would
+        // finalize the token with Google before we know the purchase was ever
+        // credited. iOS has no equivalent server-side consumption and its
+        // plugin asserts autoConsume must stay true (StoreKit consumables are
+        // only "consumed" locally via completePurchase/finishTransaction), so
+        // this must never be false there.
+        autoConsume: Platform.isAndroid ? false : true,
+      );
+    } catch (e) {
+      // A launch that throws did not start: same outcome as a refused one.
+      debugPrint('[credit_store] purchase launch failed: $e');
+    }
     if (!started && mounted) {
       final l10n = AppLocalizations.of(context)!;
       setState(() {
