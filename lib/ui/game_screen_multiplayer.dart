@@ -121,7 +121,7 @@ class _GameScreenMultiplayerState extends State<GameScreenMultiplayer> {
               widget.questionCount,
               _availableQuestions!,
             )
-          : '${l10n.errorLoadingThemes}: $error';
+          : error!;
       return Scaffold(
         appBar: AppBar(title: Text(l10n.multiplayerMode)),
         body: Center(

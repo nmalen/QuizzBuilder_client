@@ -1476,6 +1476,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privacyPolicy => 'Privacy policy';
 
   @override
+  String get linkOpenWebsiteFailed => 'Unable to open website on this device.';
+
+  @override
+  String get linkOpenEmailFailed => 'No email app is available on this device.';
+
+  @override
   String get errorNetwork => 'Unable to connect. Check your internet connection and try again.';
 
   @override

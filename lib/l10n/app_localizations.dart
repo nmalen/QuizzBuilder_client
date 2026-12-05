@@ -2591,6 +2591,18 @@ abstract class AppLocalizations {
   /// **'Privacy policy'**
   String get privacyPolicy;
 
+  /// No description provided for @linkOpenWebsiteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to open website on this device.'**
+  String get linkOpenWebsiteFailed;
+
+  /// No description provided for @linkOpenEmailFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'No email app is available on this device.'**
+  String get linkOpenEmailFailed;
+
   /// No description provided for @errorNetwork.
   ///
   /// In en, this message translates to:

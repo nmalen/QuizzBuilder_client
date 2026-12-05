@@ -19,14 +19,6 @@ final _forbidden = <String, RegExp>{
   ),
 };
 
-/// In these two lines `error` already holds a translated message.
-const _translatedAlready = {
-  'lib/ui/game_screen_solo.dart':
-      r"'${AppLocalizations.of(context)!.errorLoadingThemes}: $error',",
-  'lib/ui/game_screen_multiplayer.dart':
-      r": '${l10n.errorLoadingThemes}: $error';",
-};
-
 /// [source] without the calls that only write to a log.
 String _withoutLogs(String source) {
   final out = StringBuffer();
@@ -48,9 +40,7 @@ String _withoutLogs(String source) {
 }
 
 List<String> _findings(String path, String source) {
-  var code = _withoutLogs(source);
-  final allowed = _translatedAlready[path];
-  if (allowed != null) code = code.replaceFirst(allowed, '');
+  final code = _withoutLogs(source);
   return [
     for (final rule in _forbidden.entries)
       for (final match in rule.value.allMatches(code))

@@ -326,7 +326,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 await _openExternalLink(
                                   websiteUri,
                                   failureMessage:
-                                      'Unable to open website on this device.',
+                                      localizations.linkOpenWebsiteFailed,
                                   modes: const [
                                     LaunchMode.externalApplication,
                                     LaunchMode.platformDefault,
@@ -360,7 +360,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   await _openExternalLink(
                                     Uri.parse(privacyUrl),
                                     failureMessage:
-                                        'Unable to open website on this device.',
+                                        localizations.linkOpenWebsiteFailed,
                                     modes: const [
                                       LaunchMode.externalApplication,
                                       LaunchMode.platformDefault,
@@ -404,7 +404,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 await _openExternalLink(
                                   emailLaunchUri,
                                   failureMessage:
-                                      'No email app is available on this device.',
+                                      localizations.linkOpenEmailFailed,
                                   modes: const [
                                     LaunchMode.externalApplication,
                                     LaunchMode.platformDefault,

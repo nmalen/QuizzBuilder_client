@@ -1194,6 +1194,8 @@
   "newsEmailsSubtitle": "Recevez de manière très ponctuelle les nouvelles fonctions et les nouveaux thèmes.",
   "newsEmailsSaveError": "Impossible d'enregistrer ce choix. Réessaie plus tard.",
   "privacyPolicy": "Politique de confidentialité",
+  "linkOpenWebsiteFailed": "Impossible d'ouvrir le site sur cet appareil.",
+  "linkOpenEmailFailed": "Aucune application de messagerie n'est disponible sur cet appareil.",
   "errorNetwork": "Connexion impossible. Vérifiez votre connexion internet puis réessayez.",
   "errorSessionExpired": "Session expirée. Veuillez vous reconnecter.",
   "errorServerUnavailable": "Le serveur est indisponible pour le moment. Veuillez réessayer plus tard.",

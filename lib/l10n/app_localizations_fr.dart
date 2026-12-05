@@ -1476,6 +1476,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get privacyPolicy => 'Politique de confidentialité';
 
   @override
+  String get linkOpenWebsiteFailed => 'Impossible d\'ouvrir le site sur cet appareil.';
+
+  @override
+  String get linkOpenEmailFailed => 'Aucune application de messagerie n\'est disponible sur cet appareil.';
+
+  @override
   String get errorNetwork => 'Connexion impossible. Vérifiez votre connexion internet puis réessayez.';
 
   @override

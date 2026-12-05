@@ -192,9 +192,7 @@ class _GameScreenSoloState extends State<GameScreenSolo> {
             children: [
               Icon(Icons.error_outline, size: 64, color: Colors.red),
               const SizedBox(height: 6),
-              Text(
-                '${AppLocalizations.of(context)!.errorLoadingThemes}: $error',
-              ),
+              Text(error!),
               const SizedBox(height: 24),
               ElevatedButton(
                 onPressed: () => Navigator.pop(context),

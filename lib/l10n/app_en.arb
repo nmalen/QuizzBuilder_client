@@ -1194,6 +1194,8 @@
   "newsEmailsSubtitle": "Get new features and new themes by email, only very occasionally.",
   "newsEmailsSaveError": "Couldn't save this choice. Please try again later.",
   "privacyPolicy": "Privacy policy",
+  "linkOpenWebsiteFailed": "Unable to open website on this device.",
+  "linkOpenEmailFailed": "No email app is available on this device.",
   "errorNetwork": "Unable to connect. Check your internet connection and try again.",
   "errorSessionExpired": "Session expired. Please sign in again.",
   "errorServerUnavailable": "The server is unavailable right now. Please try again later.",
